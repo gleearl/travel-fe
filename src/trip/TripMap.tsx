@@ -111,6 +111,21 @@ export function TripMap({
        because at this width the full line runs the width of the screen. */
     created.addControl(new maplibregl.AttributionControl({ compact: true }), "top-right");
 
+    /* "Where am I?" — the arrow every map app has. One tap finds you and
+       follows you; pan away and it lets go, tap again to come back. MapLibre's
+       own control is used for the behaviour (permission, the dot, the
+       accuracy halo, follow and lose-follow) and base.css dresses it in this
+       app's paper and ink. It hides itself where the browser cannot locate. */
+    created.addControl(
+      new maplibregl.GeolocateControl({
+        positionOptions: { enableHighAccuracy: true },
+        trackUserLocation: true,
+        showAccuracyCircle: true,
+        fitBoundsOptions: { maxZoom: 15 },
+      }),
+      "top-right",
+    );
+
     /* A press held on open map means "here". A tap does not — that is how you
        pan, and a stray pin every time you moved the map would be maddening.
        Desktop gets the same gesture through the right-click that a long press
