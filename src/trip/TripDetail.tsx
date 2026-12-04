@@ -285,7 +285,6 @@ export function TripDetail() {
       onShowPeople={() => setShowingPeople(true)}
       onShare={() => setSharing(true)}
       here={here}
-      onClearHere={() => setHere(null)}
     />
   );
 

@@ -22,6 +22,7 @@ export function PlaceCard({
   choosing = false,
   chosen = false,
   onToggleChosen,
+  distance,
 }: {
   place: Place;
   selected: boolean;
@@ -34,6 +35,9 @@ export function PlaceCard({
   choosing?: boolean;
   chosen?: boolean;
   onToggleChosen?: () => void;
+  /** How far from you, once the locate button has found you and only when
+   *  it is near — "320 m". Absent otherwise. */
+  distance?: string;
 }) {
   const category = useKinds().kindOf(place.category);
 
@@ -100,9 +104,17 @@ export function PlaceCard({
               >
                 {place.name}
               </h3>
-              <Stamp color={category.color} className="shrink-0">
-                {place.visited ? "✓ Seen" : category.label}
-              </Stamp>
+              <span className="flex shrink-0 items-baseline gap-2.5">
+                {distance ? (
+                  /* The same blue as your dot on the map: this is about you,
+                     not the place. */
+                  <span className="stamp inline-flex items-center gap-1 normal-case text-you" aria-label={`${distance} from you`}>
+                    <span aria-hidden="true" className="h-1.5 w-1.5 self-center rounded-pill bg-you" />
+                    {distance}
+                  </span>
+                ) : null}
+                <Stamp color={category.color}>{place.visited ? "✓ Seen" : category.label}</Stamp>
+              </span>
             </div>
 
             {place.address ? (

@@ -325,23 +325,18 @@ describe("the trip screen", () => {
     expect(within(card).getByRole("button", { current: true })).toBeInTheDocument();
   });
 
-  it("lists the places near you once the locate button has found you", async () => {
+  it("tags the places near you with how far, without moving them in the list", async () => {
     const user = userEvent.setup();
     open();
     await screen.findByRole("heading", { name: "Japan 2026" });
-    expect(screen.queryByRole("region", { name: "Near you" })).not.toBeInTheDocument();
+    const order = () => screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+    const before = order();
+    expect(screen.queryByLabelText(/from you/)).not.toBeInTheDocument();
 
     await user.click(screen.getByTestId("locate"));
 
-    const near = screen.getByRole("region", { name: "Near you" });
-    expect(within(near).getAllByText("110 m")).toHaveLength(3);
-
-    await user.click(within(near).getByRole("button", { name: /Ichiran/ }));
-    const card = screen.getByRole("heading", { name: "Ichiran" }).closest("li")!;
-    expect(within(card).getByRole("button", { current: true })).toBeInTheDocument();
-
-    await user.click(within(near).getByRole("button", { name: "Hide places near you" }));
-    expect(screen.queryByRole("region", { name: "Near you" })).not.toBeInTheDocument();
+    expect(screen.getAllByLabelText("110 m from you")).toHaveLength(3);
+    expect(order()).toEqual(before);
   });
 
   it("scrolls the list to a card whose pin was pressed", async () => {
