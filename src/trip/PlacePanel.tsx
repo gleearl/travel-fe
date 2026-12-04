@@ -8,7 +8,9 @@ import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
 import { reveal } from "../lib/reveal";
 import { Stamp } from "../ui/Stamp";
+import type { Point } from "../lib/geo";
 import { CategoryFilter } from "./CategoryFilter";
+import { NearYou } from "./NearYou";
 import { PlaceCard } from "./PlaceCard";
 import { SelectionBar } from "./SelectionBar";
 import { TagFilter } from "./TagFilter";
@@ -42,6 +44,8 @@ export function PlacePanel({
   role,
   onShowPeople,
   onShare,
+  here,
+  onClearHere,
 }: {
   trip: Trip;
   /** Every place on the trip, for the counts. */
@@ -76,6 +80,9 @@ export function PlacePanel({
   onShowPeople: () => void;
   /** The share link — the owner's alone, like the guest list. */
   onShare: () => void;
+  /** Where you are, once the map's locate button has found you. */
+  here: Point | null;
+  onClearHere: () => void;
 }) {
   const seen = places.filter((p) => p.visited).length;
   const canEdit = role !== "viewer";
@@ -156,6 +163,10 @@ export function PlacePanel({
           ) : null}
         </div>
       </div>
+
+      {here && places.length > 0 ? (
+        <NearYou here={here} places={visible} selectedId={selectedId} onSelect={onSelect} onClose={onClearHere} />
+      ) : null}
 
       {places.length > 0 ? (
         <div className="mt-3.5 lg:mt-2">

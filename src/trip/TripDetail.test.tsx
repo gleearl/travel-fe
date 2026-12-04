@@ -78,10 +78,12 @@ vi.mock("./TripMap", () => ({
     places,
     onSelect,
     onDropPin,
+    onLocate,
   }: {
     places: { id: number; name: string }[];
     onSelect: (id: number) => void;
     onDropPin: (at: { lat: number; lng: number }) => void;
+    onLocate?: (at: { lat: number; lng: number }) => void;
   }) => (
     <div data-testid="map">
       {places.map((place) => (
@@ -92,6 +94,10 @@ vi.mock("./TripMap", () => ({
       {/* Stands in for the long press that drops a pin on open map. */}
       <button data-testid="drop-pin" onClick={() => onDropPin({ lat: 35.7, lng: 139.8 })}>
         drop a pin
+      </button>
+      {/* Stands in for the locate button finding you, a street away. */}
+      <button data-testid="locate" onClick={() => onLocate?.({ lat: 35.701, lng: 139.8 })}>
+        find me
       </button>
     </div>
   ),
@@ -317,6 +323,25 @@ describe("the trip screen", () => {
 
     const card = screen.getByRole("heading", { name: "Ichiran" }).closest("li")!;
     expect(within(card).getByRole("button", { current: true })).toBeInTheDocument();
+  });
+
+  it("lists the places near you once the locate button has found you", async () => {
+    const user = userEvent.setup();
+    open();
+    await screen.findByRole("heading", { name: "Japan 2026" });
+    expect(screen.queryByRole("region", { name: "Near you" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByTestId("locate"));
+
+    const near = screen.getByRole("region", { name: "Near you" });
+    expect(within(near).getAllByText("110 m")).toHaveLength(3);
+
+    await user.click(within(near).getByRole("button", { name: /Ichiran/ }));
+    const card = screen.getByRole("heading", { name: "Ichiran" }).closest("li")!;
+    expect(within(card).getByRole("button", { current: true })).toBeInTheDocument();
+
+    await user.click(within(near).getByRole("button", { name: "Hide places near you" }));
+    expect(screen.queryByRole("region", { name: "Near you" })).not.toBeInTheDocument();
   });
 
   it("scrolls the list to a card whose pin was pressed", async () => {

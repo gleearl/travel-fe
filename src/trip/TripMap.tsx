@@ -21,6 +21,7 @@ import { iconSvg } from "../lib/kindIcons";
 import { useKinds } from "../lib/useKinds";
 import { useTheme, type Theme } from "../lib/theme";
 import type { Place, Trip } from "../lib/api/types";
+import { nearest, type Point } from "../lib/geo";
 
 /* The map.
 
@@ -55,6 +56,7 @@ export function TripMap({
   selectedId,
   onSelect,
   onDropPin,
+  onLocate,
   bottomPadding,
 }: {
   /** Only where it is, for the opening view — a shared trip will do as well as one of your own. */
@@ -65,6 +67,9 @@ export function TripMap({
   onSelect: (id: number) => void;
   /** A long press on open map: somewhere with no name yet. */
   onDropPin: (point: { lat: number; lng: number }) => void;
+  /** Where the device says you are, each time it says so — after the locate
+   *  button has been pressed, never before. */
+  onLocate?: (here: Point) => void;
   /** How much of the bottom of the map the sheet is covering, so fitting the
    *  pins puts them where they can actually be seen. */
   bottomPadding: number;
@@ -83,8 +88,13 @@ export function TripMap({
   /* Handlers reach the map through a ref rather than through the effect's
      dependencies: rebuilding the map because a callback changed identity would
      throw away the tiles and the camera along with it. */
-  const handlers = useRef({ onSelect, onDropPin });
-  handlers.current = { onSelect, onDropPin };
+  const handlers = useRef({ onSelect, onDropPin, onLocate });
+  handlers.current = { onSelect, onDropPin, onLocate };
+
+  /* Read by the locate button when it frames you, which happens long after
+     the effect that built it — so the latest, not the first. */
+  const latest = useRef({ places, bottomPadding });
+  latest.current = { places, bottomPadding };
 
   const centre =
     trip.destinationLat !== null && trip.destinationLng !== null
@@ -111,20 +121,65 @@ export function TripMap({
        because at this width the full line runs the width of the screen. */
     created.addControl(new maplibregl.AttributionControl({ compact: true }), "top-right");
 
-    /* "Where am I?" — the arrow every map app has. One tap finds you and
-       follows you; pan away and it lets go, tap again to come back. MapLibre's
-       own control is used for the behaviour (permission, the dot, the
-       accuracy halo, follow and lose-follow) and base.css dresses it in this
-       app's paper and ink. It hides itself where the browser cannot locate. */
-    created.addControl(
-      new maplibregl.GeolocateControl({
-        positionOptions: { enableHighAccuracy: true },
-        trackUserLocation: true,
-        showAccuracyCircle: true,
-        fitBoundsOptions: { maxZoom: 15 },
-      }),
-      "top-right",
-    );
+    /* "Where am I?" — the arrow every map app has. One tap finds you, zooms
+       in on you, and brings the trip's places around you into the frame; the
+       panel lists them. Pan away and it lets go, tap again to come back.
+       MapLibre's own control is used for the behaviour (permission, the dot,
+       the accuracy halo, follow and lose-follow) and base.css dresses it in
+       this app's paper and ink. It hides itself where the browser cannot
+       locate. */
+    const locate = new maplibregl.GeolocateControl({
+      positionOptions: { enableHighAccuracy: true },
+      trackUserLocation: true,
+      showAccuracyCircle: true,
+    });
+
+    /* The control would frame only you. Framing you *and* what is near you is
+       the point of pressing it on a trip, so the camera move is ours: made in
+       the same tick as the control's own, which it replaces before a frame of
+       it is drawn. Tagged as the control's own move, or the control would take
+       it for you panning away and stop following.
+
+       Only through the control's public events. Its camera method looks
+       overridable from the types, but the published bundle minifies its name,
+       so an override type-checks, passes in tests, and never runs. */
+    let following = false;
+    let last: Point | null = null;
+
+    const frame = (here: Point) => {
+      const { places: shown, bottomPadding: bottom } = latest.current;
+      const close = nearest(shown, here);
+      const padding = { top: 72, bottom, left: 48, right: 72 };
+      const source = { geolocateSource: true };
+
+      if (!close.within) {
+        created.easeTo({ center: [here.lng, here.lat], zoom: Math.max(created.getZoom(), 15), padding }, source);
+        return;
+      }
+
+      const bounds = close.items.reduce(
+        (box, { place }) => box.extend([place.lng, place.lat]),
+        new maplibregl.LngLatBounds([here.lng, here.lat], [here.lng, here.lat]),
+      );
+      created.fitBounds(bounds, { padding, maxZoom: 16 }, source);
+    };
+
+    locate.on("geolocate", (position: GeolocationPosition) => {
+      last = { lat: position.coords.latitude, lng: position.coords.longitude };
+      if (following) frame(last);
+      handlers.current.onLocate?.(last);
+    });
+    /* Pressed again after panning away: the control re-centres on where it
+       last found you, with no new fix to hear about. */
+    locate.on("trackuserlocationstart", () => {
+      following = true;
+      if (last) frame(last);
+    });
+    locate.on("trackuserlocationend", () => {
+      following = false;
+    });
+
+    created.addControl(locate, "top-right");
 
     /* A press held on open map means "here". A tap does not — that is how you
        pan, and a stray pin every time you moved the map would be maddening.

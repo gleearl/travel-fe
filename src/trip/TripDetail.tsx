@@ -18,6 +18,7 @@ import { PlaceForm } from "./PlaceForm";
 import { PlacePanel } from "./PlacePanel";
 import { ShareSheet } from "./ShareSheet";
 import { TripMap, useDefaultPoint } from "./TripMap";
+import type { Point } from "../lib/geo";
 import { usePlaceFilters } from "./usePlaceFilters";
 
 /** What the place form is currently for: nothing, a new place, or an old one. */
@@ -47,6 +48,8 @@ export function TripDetail() {
   /* Ticks on every selection made from the map, so the list scrolls to the
      card even when the same pin is tapped twice. */
   const [revealKey, setRevealKey] = useState(0);
+  /* Where you are, once the locate button has found you. */
+  const [here, setHere] = useState<Point | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -281,6 +284,8 @@ export function TripDetail() {
       role={trip.role}
       onShowPeople={() => setShowingPeople(true)}
       onShare={() => setSharing(true)}
+      here={here}
+      onClearHere={() => setHere(null)}
     />
   );
 
@@ -312,6 +317,12 @@ export function TripDetail() {
                  cannot make — opening the form for them would be offering a save
                  button that can only fail. */
               onDropPin={(at) => canEdit && setEditing({ kind: "new", at })}
+              onLocate={(at) => {
+                /* The first fix raises the sheet so "Near you" is in view; a
+                   fix while you walk only updates the distances. */
+                if (!here) setSnap((current) => (current === "peek" ? "half" : current));
+                setHere(at);
+              }}
               /* The rail sits beside the map, so it hides nothing; the sheet
                  sits over it and hides half. */
               bottomPadding={desktop ? 72 : Math.round(window.innerHeight * 0.45)}

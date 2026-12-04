@@ -18,6 +18,8 @@ import { PlaceDetail } from "../trip/PlaceDetail";
 import { TagFilter } from "../trip/TagFilter";
 import { TripMap } from "../trip/TripMap";
 import { usePlaceFilters } from "../trip/usePlaceFilters";
+import { NearYou } from "../trip/NearYou";
+import type { Point } from "../lib/geo";
 
 type Intent = "join" | "copy";
 
@@ -39,6 +41,7 @@ export function SharedTrip() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [viewingId, setViewingId] = useState<number | null>(null);
   const [snap, setSnap] = useState<Snap>("half");
+  const [here, setHere] = useState<Point | null>(null);
   const [busy, setBusy] = useState<Intent | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -151,6 +154,10 @@ export function SharedTrip() {
 
       <TakeIt trip={trip} signedIn={user !== null} busy={busy} error={error} onAct={act} onOpen={() => navigate(`/trips/${trip.tripId}`)} />
 
+      {here && places.length > 0 ? (
+        <NearYou here={here} places={visible} selectedId={selectedId} onSelect={setSelectedId} onClose={() => setHere(null)} />
+      ) : null}
+
       {places.length > 0 ? (
         <div className="mt-4">
           <CategoryFilter active={active} counts={counts} onToggle={toggleCategory} />
@@ -205,6 +212,10 @@ export function SharedTrip() {
               }}
               // Reading only: there is nothing to drop a pin onto.
               onDropPin={() => undefined}
+              onLocate={(at) => {
+                if (!here) setSnap((current) => (current === "peek" ? "half" : current));
+                setHere(at);
+              }}
               bottomPadding={desktop ? 72 : Math.round(window.innerHeight * 0.45)}
             />
           </div>
